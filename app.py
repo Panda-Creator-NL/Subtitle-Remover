@@ -8,6 +8,7 @@ from datetime import datetime
 
 app = Flask(__name__)
 current_process = None
+process_lock = threading.Lock()
 LOG_FILE = "/app/process.log"
 
 def get_timestamp():
@@ -16,7 +17,7 @@ def get_timestamp():
 def get_texts(lang):
     is_nl = 'nl' in lang.lower()
     return {
-        'title': 'SUB-GONE: Ingebakken Ondertiteling Verwijderen' if is_nl else 'SUB-GONE: Remove Hardcoded Subtitles',
+        'title': 'SUB-GONE: Ingebakken Ondertiteling Verwijderen' if is_nl else 'SUB-GONE: Remove Embedded Subtitles',
         'desc': 'Vul de map in (bijv. 📁 /media) om te scannen en strippen ✨:' if is_nl else 'Enter the folder (e.g. 📁 /media) to scan and strip ✨:',
         'start': '▶️ Start Proces' if is_nl else '▶️ Start Process',
         'stop': '⏹️ Stop Proces' if is_nl else '⏹️ Stop Process',
@@ -26,23 +27,19 @@ def get_texts(lang):
         'stopped': '🛑 [INFO] Proces handmatig gestopt.' if is_nl else '🛑 [INFO] Process stopped manually.',
         'err': '⚠️ [FOUT] Live-stream verbroken. Ververs pagina.' if is_nl else '⚠️ [ERROR] Live-stream lost. Refresh page.',
         'recon': '🔄 Bezig met opnieuw verbinden...' if is_nl else '🔄 Reconnecting...',
-        'hist': '📜 Laatste geschiedenis ophalen...' if is_nl else '📜 Fetching history...'
+        'hist': '📜 Laatste geschiedenis ophalen...' if is_nl else '📜 Fetching history...',
+        'contact_btn': '📩 Contact & Support' if is_nl else '📩 Contact & Support'
     }
 
-def background_task(folder, lang):
+def wait_for_process(proc, log_handle):
     global current_process
-    env = os.environ.copy()
-    env['LANG'] = lang 
-    
-    current_process = subprocess.Popen(
-        ['/app/remove_subs.sh', folder],
-        stdout=open(LOG_FILE, "a"),
-        stderr=subprocess.STDOUT,
-        preexec_fn=os.setsid,
-        env=env
-    )
-    current_process.wait()
-    current_process = None
+    try:
+        proc.wait()
+    finally:
+        log_handle.close()
+        with process_lock:
+            if current_process == proc:
+                current_process = None
 
 @app.route('/')
 def index():
@@ -53,14 +50,27 @@ def index():
 @app.route('/start', methods=['POST'])
 def start_process():
     global current_process
-    if current_process is None:
-        folder = request.form.get('folder', '/media')
-        lang = request.form.get('lang', 'en')
-        t = get_texts(lang)
-        with open(LOG_FILE, "w") as f:
-            f.write(get_timestamp() + t['starting'] + "\n")
-        thread = threading.Thread(target=background_task, args=(folder, lang))
-        thread.start()
+    with process_lock:
+        if current_process is None:
+            folder = request.form.get('folder', '/media')
+            lang = request.form.get('lang', 'en')
+            t = get_texts(lang)
+            with open(LOG_FILE, "w", encoding="utf-8") as f:
+                f.write(get_timestamp() + t['starting'] + "\n")
+
+            log_handle = open(LOG_FILE, "a", encoding="utf-8")
+            env = os.environ.copy()
+            env['LANG'] = lang
+
+            current_process = subprocess.Popen(
+                ['/app/remove_subs.sh', folder],
+                stdout=log_handle,
+                stderr=subprocess.STDOUT,
+                preexec_fn=os.setsid,
+                env=env
+            )
+            thread = threading.Thread(target=wait_for_process, args=(current_process, log_handle), daemon=True)
+            thread.start()
     return jsonify({"status": "success"})
 
 @app.route('/stream')
@@ -69,7 +79,7 @@ def stream_logs():
         if not os.path.exists(LOG_FILE):
             yield "⏳ Waiting for action...\n"
             return
-        with open(LOG_FILE, "r") as f:
+        with open(LOG_FILE, "r", encoding="utf-8", errors="replace") as f:
             while True:
                 line = f.readline()
                 if not line:
@@ -89,16 +99,17 @@ def stop_process():
     global current_process
     lang = request.form.get('lang', 'en')
     t = get_texts(lang)
-    if current_process:
-        try:
-            os.killpg(os.getpgid(current_process.pid), signal.SIGTERM)
-            current_process = None
-            with open(LOG_FILE, "a") as f:
-                f.write("\n" + get_timestamp() + t['stopped'] + "\n")
-            return jsonify({"status": "succes"})
-        except Exception as e:
-            return jsonify({"status": "fout", "message": str(e)})
+    with process_lock:
+        if current_process:
+            try:
+                os.killpg(os.getpgid(current_process.pid), signal.SIGTERM)
+                current_process = None
+                with open(LOG_FILE, "a", encoding="utf-8") as f:
+                    f.write("\n" + get_timestamp() + t['stopped'] + "\n")
+                return jsonify({"status": "succes"})
+            except Exception as e:
+                return jsonify({"status": "fout", "message": str(e)})
     return jsonify({"status": "geen proces"})
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000)
+    app.run(host='0.0.0.0', port=5000, threaded=True)

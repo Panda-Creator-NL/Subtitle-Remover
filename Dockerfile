@@ -1,5 +1,6 @@
 FROM alpine:latest
-RUN apk add --no-cache bash ffmpeg findutils coreutils python3 py3-flask curl
+ENV PYTHONUNBUFFERED=1
+RUN apk add --no-cache bash ffmpeg mkvtoolnix findutils coreutils python3 py3-flask curl
 WORKDIR /app
 COPY remove_subs.sh /app/remove_subs.sh
 COPY app.py /app/app.py
