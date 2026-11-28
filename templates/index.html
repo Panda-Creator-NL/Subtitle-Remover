@@ -98,16 +98,21 @@
                 while (true) {
                     const { done, value } = await reader.read();
                     if (done) {
+                        const rest = decoder.decode();
+                        if (rest) {
+                            outputBox.textContent += rest;
+                            outputBox.scrollTop = outputBox.scrollHeight;
+                        }
                         document.getElementById('startBtn').style.display = 'inline-block';
                         document.getElementById('stopBtn').style.display = 'none';
                         break;
                     }
-                    outputBox.innerText += decoder.decode(value);
+                    outputBox.textContent += decoder.decode(value, { stream: true });
                     outputBox.scrollTop = outputBox.scrollHeight;
                 }
             } catch (err) {
                 if (err.name !== 'AbortError') {
-                    outputBox.innerText += "\n{{ t.err }}";
+                    outputBox.textContent += "\n{{ t.err }}";
                 }
             }
         }
@@ -119,9 +124,9 @@
                 if (data.running) {
                     document.getElementById('startBtn').style.display = 'none';
                     document.getElementById('stopBtn').style.display = 'inline-block';
-                    document.getElementById('output').innerText = "{{ t.recon }}\n";
+                    document.getElementById('output').textContent = "{{ t.recon }}\n";
                 } else {
-                    document.getElementById('output').innerText = "{{ t.hist }}\n";
+                    document.getElementById('output').textContent = "{{ t.hist }}\n";
                 }
                 startLogStream();
             } catch(e) {}
@@ -130,7 +135,7 @@
         document.getElementById('scanForm').onsubmit = async function(e) {
             e.preventDefault();
             const outputBox = document.getElementById('output');
-            outputBox.innerText = "";
+            outputBox.textContent = "";
             document.getElementById('startBtn').style.display = 'none';
             document.getElementById('stopBtn').style.display = 'inline-block';
             
@@ -151,6 +156,8 @@
             
             document.getElementById('startBtn').style.display = 'inline-block';
             document.getElementById('stopBtn').style.display = 'none';
+            document.getElementById('output').textContent = "";
+            startLogStream();
         };
     </script>
 </body>
