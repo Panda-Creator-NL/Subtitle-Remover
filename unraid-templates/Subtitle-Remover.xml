@@ -1,18 +1,18 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>Subtitle-Remover</Name>
-  <Repository>pandaboynl/subtitle-remover:latest</Repository>
-  <Registry>https://hub.docker.com/r/pandaboynl/subtitle-remover</Registry>
+  <Repository>pandacreatornl/subtitle-remover:latest</Repository>
+  <Registry>https://hub.docker.com/r/pandacreatornl/subtitle-remover</Registry>
   <Network>bridge</Network>
   <Shell>bash</Shell>
   <Privileged>false</Privileged>
   <Support>https://panda-creator-support-page.duckdns.org</Support>
-  <Project>https://github.com/PandaBoyNL/Subtitle-Remover</Project>
+  <Project>https://github.com/PandaCreatorNL/Subtitle-Remover</Project>
   <Overview>Lightweight container with a WebUI to scan and strip embedded subtitles from media files without re-encoding.</Overview>
   <Category>MediaApp:Video</Category>
   <WebUI>http://[IP]:[PORT:5000]/</WebUI>
-  <TemplateURL>https://raw.githubusercontent.com/PandaBoyNL/Subtitle-Remover/main/Subtitle-Remover.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/PandaBoyNL/Subtitle-Remover/refs/heads/main/logo.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/PandaCreatorNL/Subtitle-Remover/main/Subtitle-Remover.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/PandaCreatorNL/Subtitle-Remover/refs/heads/main/logo.png</Icon>
   <ExtraParams/>
   <PostArgs/>
   <Requires/>
